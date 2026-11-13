@@ -137,7 +137,7 @@ function drawFlow(box, f) {
     // Label sits on the frame's bottom edge, between the pots and their arrows down, clear of arrows coming in
     const x1 = Math.min(...pots.map((p) => p.x)) - 8, x2 = Math.max(...pots.map((p) => p.x)) + BW + 8, y = pots[0].y - 8, h = BH + 30;
     frame = `<g class="fl-frame"><rect x="${x1.toFixed(1)}" y="${y}" width="${(x2 - x1).toFixed(1)}" height="${h}" rx="12"/>
-      <text x="${(pots.length > 1 ? (pots[0].x + BW + pots[1].x) / 2 : x1 + 12).toFixed(1)}" y="${y + h - 8}" text-anchor="${pots.length > 1 ? "middle" : "start"}">Stays in ${esc(f.hub)}</text></g>`;
+      <text x="${(pots.length > 1 ? (pots[0].x + BW + pots[1].x) / 2 : x1 + 12).toFixed(1)}" y="${y + h - 8}" text-anchor="${pots.length > 1 ? "middle" : "start"}">Stays in ${esc(f.hub)} · pays the credit cards</text></g>`;
   }
   box.innerHTML = `<svg class="fl-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Money flow diagram">${frame}${paths}${boxes}</svg>`;
 

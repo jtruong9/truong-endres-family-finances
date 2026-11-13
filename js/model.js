@@ -25,6 +25,10 @@ const Model = (() => {
   const isPot = (a) => !!a && a.type === POT;
   // Accounts to offer when entering something new (closed ones stay only for history)
   const openAccounts = (cfg) => cfg.accounts.filter((a) => !a.closed);
+  // The accounts you pick for a purchase or a bank row: the spending accounts (pots) only, when there are
+  // any. These are the Joint / Justin / Kelly views in the Summary. The bank accounts (Hub, Bills,
+  // Savings) stay for paychecks, transfers, savings "Put into", bills and the bank check.
+  const spendingAccounts = (cfg) => { const p = openAccounts(cfg).filter(isPot); return p.length ? p : openAccounts(cfg); };
 
   const DEFAULT_CATEGORIES = [
     ["Paychecks", "Income", "Income"], ["Other Income Sources", "Income", "Income"],
@@ -344,6 +348,11 @@ const Model = (() => {
     return out;
   }
 
+  // A credit card statement's "payment received" row: money IN whose description says payment / autopay /
+  // thank you. The purchases already count as spending, so this row would count the money twice.
+  const CARD_PAYMENT = /\b(payment|pymt|pmt|autopay|auto[- ]?pay|thank\s*you|online\s+transfer\s+from|mobile\s+payment|e-?payment)\b/i;
+  const isCardPayment = (row) => row.dir === "in" && CARD_PAYMENT.test(String(row.desc || ""));
+
   // Bank statement import, before anything is saved. rows = statement rows already marked _dup (exact
   // repeats, Importers.markDuplicates). Returns:
   //   possible: Map(rowIndex -> saved tx) for the other rows that look like something already saved
@@ -393,6 +402,21 @@ const Model = (() => {
     const by = categoriesByYear(txs), thisYear = by.get(year) || new Set(), ever = new Set([...by.values()].flatMap((s) => [...s]));
     const keepSet = new Set(keep.filter(Boolean));
     return cfg.categories.filter((c) => thisYear.has(c.name) || !ever.has(c.name) || keepSet.has(c.name));
+  }
+
+  // ------------------------------------------------------------------ move old personal accounts
+  // Old closed accounts -> the open spending account with the same owner (Justin Personal -> Justin's
+  // Spending). Returns [{ from, to, txs: [edited copies] }] for the ones that have rows to move.
+  function personalMoves(cfg, txs) {
+    const out = [];
+    for (const old of cfg.accounts.filter((a) => a.closed && (a.owner === "p1" || a.owner === "p2"))) {
+      const pot = cfg.accounts.find((a) => isPot(a) && !a.closed && a.owner === old.owner);
+      if (!pot) continue;
+      const moved = txs.filter((t) => t.account === old.name || t.toAccount === old.name)
+        .map((t) => ({ ...t, account: t.account === old.name ? pot.name : t.account, toAccount: t.toAccount === old.name ? pot.name : t.toAccount }));
+      if (moved.length) out.push({ from: old.name, to: pot.name, txs: moved });
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ to-do list
@@ -730,11 +754,11 @@ const Model = (() => {
   }
 
   return {
-    DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, MONTHS, MONTH_COLORS, r2, POT, isPot, openAccounts, bankBalanceAt, potBalanceAt, batchEdit, batchProblem, addMonths, duplicateTxs, todoList, todoGroups, categoriesByYear, currentCategories,
+    DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, MONTHS, MONTH_COLORS, r2, POT, isPot, openAccounts, spendingAccounts, bankBalanceAt, potBalanceAt, batchEdit, batchProblem, addMonths, duplicateTxs, todoList, todoGroups, personalMoves, categoriesByYear, currentCategories,
     hubName, incomeOwner, lastPaycheck, lastRentalIncome, planFlow, actualFlow,
     config, ownerLabel, kindOf, ownerOf, matchesOwner, ownerParts, FROM_PREFIX, isPosted, tagList,
     yearGrid, monthsElapsed, monthlyTotals, accountFlows, distribute, recurringStatus, issues, issueList, openIssues, issueGroups, autoCategory,
-    resolveReview, merchantKey, buildGuessIndex, guessCategory, buildMatchIndex, findMatches, statementCheck,
+    resolveReview, merchantKey, buildGuessIndex, guessCategory, buildMatchIndex, findMatches, statementCheck, isCardPayment,
     accountEffect, hasOpening, balanceAt, goalProgress, yearCompare, isRental, rentalSummary, budgetStatus,
   };
 })();

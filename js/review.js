@@ -50,7 +50,7 @@ function reviewSection() {
             <input class="rv-note" placeholder="Add a note (optional)" value="${esc(r.notes || "")}"></td>
           <td class="num in"><input class="rv-amt" data-dir="in" type="number" step="0.01" min="0" value="${r.dir === "in" ? r.amount : ""}" placeholder="–" title="Money in"></td>
           <td class="num out"><input class="rv-amt" data-dir="out" type="number" step="0.01" min="0" value="${r.dir === "out" ? r.amount : ""}" placeholder="–" title="Money out"></td>
-          <td><select class="rv-acct">${opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), r.account])), r.account)}</select></td>
+          <td><select class="rv-acct">${opts(az(new Set([...Model.spendingAccounts(CFG).map((a) => a.name), r.account])), r.account)}</select></td>
           <td><select class="rv-cat${r.guess ? " guess" : ""}">${catOpts(r.category)}</select></td>
           <td>${tr ? `<select class="rv-other" title="${r.dir === "in" ? "Money came FROM" : "Money went TO"}">${acctOpts(r.toAccount, r.account)}</select>`
                    : isSavings(r.category) ? `<select class="rv-other" title="Which of our accounts the savings went into (optional)">${opts(az(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== r.account)), r.toAccount, "Put into (optional)")}</select>`

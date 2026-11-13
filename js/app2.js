@@ -112,12 +112,13 @@ function renderBills() {
 // --------------------------------------------------------------------------------- import
 let pending = null;   // { rows, source }
 function renderImport() {
-  const accts = opts(az(Model.openAccounts(CFG).map((a) => a.name)), "", "Choose account…");
+  // Statements (bank or credit card) are filed under one of the spending accounts: Joint / Justin / Kelly
+  const accts = opts(az(Model.spendingAccounts(CFG).map((a) => a.name)), "", "Choose account…");
   $("#tab-import").innerHTML = `
     ${pageHead("Import", "Bring in bank statements or your old spreadsheet")}
     <div class="two">
       <div class="card"><h2>Bank statement</h2>
-        <p class="hint">A CSV from your bank. Rows go to Transactions to be sorted; anything imported before is skipped.</p>
+        <p class="hint">A CSV from your bank or credit card. Pick whose spending it is. Rows go to Transactions to be sorted; anything imported before, and credit card payments, are skipped.</p>
         <div class="row"><select id="im-csv-acct">${accts}</select><input type="file" id="im-csv" accept=".csv,text/csv"></div>
         <div id="im-map"></div></div>
       <div class="card"><h2>Old database</h2>
@@ -148,7 +149,9 @@ function renderImport() {
       const m = { date: n("#mp-date"), desc: n("#mp-desc"), amount: n("#mp-amount"), debit: n("#mp-debit"), credit: n("#mp-credit"), purchasesAreNegative: $("#mp-neg").checked };
       const rows = Importers.fromCsv(parsed, m, acct);
       if (!rows.length) { toast("No rows with a date and amount were found. Check the column choices.", 6000); return; }
-      const fresh = Importers.markDuplicates(rows, Store.transactions());
+      // Card payments ("PAYMENT - THANK YOU") are left out: the purchases already count as spending
+      const payments = rows.filter((r) => Model.isCardPayment(r));
+      const fresh = Importers.markDuplicates(rows.filter((r) => !Model.isCardPayment(r)), Store.transactions());
       // Rows that look like something already in the app (re-dated or reworded by the bank), and whether
       // this statement covers days already imported for this account
       const { possible, overlap } = Model.statementCheck(Store.transactions(), fresh);
@@ -158,13 +161,14 @@ function renderImport() {
       const pdList = [...possible].sort((a, b) => (fresh[a[0]].date < fresh[b[0]].date ? -1 : 1));
       $("#im-map").insertAdjacentHTML("beforeend", `<div class="card" style="margin-top:10px" id="mp-sum">
         ${overlap ? `<div class="banner warn">${icon("alert")}<span><b>This statement overlaps what's already here.</b> ${overlap.count} transaction(s) for ${esc(acct)} are already saved between ${fmtDate(overlap.from)} and ${fmtDate(overlap.to)} (this statement: ${fmtDate(overlap.statementFrom)} – ${fmtDate(overlap.statementTo)}). Check the possible duplicates below.</span></div>` : ""}
-        <p><b>${rows.length}</b> rows read: ${rows.length - ins} money out, ${ins} money in. <b>${fresh.length - exactCount - possible.size} new</b> · ${exactCount} already imported before (skipped)${possible.size ? ` · <b class="warn-text">${possible.size} possible duplicate(s)</b> (left out unless you tick them)` : ""}.</p>
+        <p><b>${rows.length}</b> rows read: ${rows.length - ins} money out, ${ins} money in. <b>${fresh.length - exactCount - possible.size} new</b> · ${exactCount} already imported before (skipped)${payments.length ? ` · ${payments.length} card payment(s) (skipped)` : ""}${possible.size ? ` · <b class="warn-text">${possible.size} possible duplicate(s)</b> (left out unless you tick them)` : ""}.</p>
         ${possible.size ? `<div class="table-wrap pd-list"><table><thead><tr><th>Send anyway</th><th>On this statement</th><th class="num">Amount</th><th>Already in the app</th></tr></thead><tbody>
           ${pdList.map(([i, t]) => { const r = fresh[i]; return `<tr><td><input type="checkbox" class="mp-pd" id="mp-pd-${i}" title="Tick if this is a different transaction and should be imported"></td>
             <td><span class="nowrap">${fmtDate(r.date)}</span> · ${esc(r.desc)}</td><td class="num">${money(r.amount, false)}</td>
             <td class="muted"><span class="nowrap">${fmtDate(t.date)}</span> · ${esc(t.desc)}${t.review ? " (in To review)" : ""}${t.category ? ` · ${esc(t.category)}` : ""}</td></tr>`; }).join("")}
           </tbody></table></div>
           <p class="hint">Same account and amount within 4 days of something already saved. Tick a row only if it's really a separate transaction (e.g. two $5 coffees).</p>` : ""}
+        ${payments.length ? `<details class="pay-skip"><summary class="muted">Card payments left out (${payments.length})</summary><ul>${payments.map((r) => `<li>${fmtDate(r.date)} · ${esc(r.desc)} · ${money(r.amount, false)}</li>`).join("")}</ul></details>` : ""}
         <p class="hint">Sanity check: purchases should be "money out". If it's backwards, flip the checkbox above and click Preview again.</p>
         <button id="mp-send" class="primary">Send ${sendable().length} rows to review</button></div>`);
       $("#mp-go").disabled = true;
@@ -248,6 +252,13 @@ function renderSettings() {
       <button id="st-people" class="primary">Save names</button></div>
 </div>
 
+    ${(() => {
+      // One-time: move rows off the old personal accounts onto the matching spending account
+      const mv = Model.personalMoves(CFG, Store.transactions());
+      return mv.length ? `<div class="banner warn" id="st-move-card">${icon("alert")}<span><b>Move your history to the spending accounts?</b>
+        ${mv.map((m) => `${m.txs.length.toLocaleString()} transaction(s) on ${esc(m.from)} → ${esc(m.to)}`).join(", ")}. Totals don't change.</span>
+        <span class="spacer"></span><button class="small" id="st-move-backup">Download backup first</button><button class="small primary" id="st-move-go">Move them</button></div>` : "";
+    })()}
     <div class="card"><h2>Balances today</h2>${balancesTable(todayIso(), false)}</div>
 
     <div class="card"><h2>Accounts</h2>
@@ -300,6 +311,19 @@ function renderSettings() {
     "st-rules": `<tr><td><input data-k="match"></td><td><select data-k="category">${catOpts("")}</select></td>${del}</tr>`,
   };
   wireReorg();
+  const mvGo = $("#st-move-go");
+  if (mvGo) {
+    $("#st-move-backup").onclick = () => $("#st-backup").click();
+    mvGo.onclick = async () => {
+      const mv = Model.personalMoves(CFG, Store.transactions()), n = mv.reduce((s, m) => s + m.txs.length, 0);
+      const list = mv.map((m) => `${m.from} → ${m.to}: ${m.txs.length.toLocaleString()}`).join("\n");
+      if (!confirm(`Move ${n.toLocaleString()} transaction(s)?\n\n${list}\n\nThe old accounts stay (closed). Summary totals don't change.`)) return;
+      mvGo.disabled = true;
+      const all = mv.flatMap((m) => m.txs);
+      for (let i = 0; i < all.length; i += 500) await Store.saveTxs(all.slice(i, i + 500));
+      toast(`Moved ${n.toLocaleString()} transaction(s) to the spending accounts.`, 5000);
+    };
+  }
   const tab = $("#tab-settings");
   tab.onclick = (e) => {
     if (e.target.dataset.add) $(`#${e.target.dataset.add} tbody`).insertAdjacentHTML("beforeend", templates[e.target.dataset.add]);

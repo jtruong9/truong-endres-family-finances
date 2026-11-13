@@ -468,4 +468,19 @@ t("review: an edited amount, direction, account and note are kept when confirmed
   assert.strictEqual(Model.resolveReview(CFG, row, { category: "Groceries" }).notes, "from the bank");   // no note given -> keep the row's
 });
 
+t("spending accounts, card payments, and moving the old personal accounts", () => {
+  // Purchase pickers: only the three spending accounts (pots)
+  assert.strictEqual(J(Model.spendingAccounts(CFG).map((a) => a.name)), J(["Justin's Spending", "Kelly's Spending", "Joint Spending"]));
+  // Card statement payment rows are recognized; a refund or a purchase isn't
+  const row = (desc, dir) => ({ desc, dir });
+  assert.strictEqual(J([row("PAYMENT - THANK YOU", "in"), row("AUTOPAY 123", "in"), row("Online Payment", "in"), row("AMAZON REFUND", "in"), row("PAYMENT FOR SHOES", "out"), row("Mobile pymt", "in")].map(Model.isCardPayment)),
+    J([true, true, true, false, false, true]));
+  // Old Justin/Kelly Personal rows move to the matching spending account (account and To account)
+  const s = [{ id: "a", account: "Justin Personal" }, { id: "b", account: "Kelly Personal" }, { id: "c", account: "Joint Hub", toAccount: "Justin Personal" }, { id: "d", account: "Joint Bills" }];
+  const mv = Model.personalMoves(CFG, s);
+  assert.strictEqual(J(mv.map((m) => [m.from, m.to, m.txs.map((t) => [t.id, t.account, t.toAccount || ""])])),
+    J([["Justin Personal", "Justin's Spending", [["a", "Justin's Spending", ""], ["c", "Joint Hub", "Justin's Spending"]]], ["Kelly Personal", "Kelly's Spending", [["b", "Kelly's Spending", ""]]]]));
+  assert.strictEqual(Model.personalMoves(CFG, [{ id: "x", account: "Joint Hub" }]).length, 0);
+});
+
 console.log(`\n${n} tests passed`);

@@ -16,7 +16,7 @@ function batchBar(rows, shown) {
   const picked = rows.filter((t) => ids.includes(t.id));
   const sum = picked.reduce((s, t) => s + (Model.kindOf(CFG, t) === "Transfer" ? 0 : t.amount), 0);
   const allOnPage = shown.every((t) => batchUi.sel.has(t.id) || batchUi.allMatching);
-  const accts = az(Model.openAccounts(CFG).map((a) => a.name));
+  const accts = az(Model.spendingAccounts(CFG).map((a) => a.name)), toAccts = az(Model.openAccounts(CFG).map((a) => a.name));
   return `<div class="batch-bar" id="batch-bar">
     <div class="row batch-top">
       <b>${ids.length.toLocaleString()} selected</b><span class="muted">· ${money(sum, false)}</span>
@@ -27,7 +27,7 @@ function batchBar(rows, shown) {
     <div class="batch-fields">
       <label>Category<select id="bx-cat">${catOptions("", "Keep")}</select></label>
       <label>Account<select id="bx-acct">${opts(accts, "", "Keep")}</select></label>
-      <label>To / Put into<select id="bx-to">${opts([["", "Keep"], ["-", "(none)"], ...accts.map((a) => [a, a])], "")}</select></label>
+      <label>To / Put into<select id="bx-to">${opts([["", "Keep"], ["-", "(none)"], ...toAccts.map((a) => [a, a])], "")}</select></label>
       <label>Date<input type="date" id="bx-date"></label>
       <label>Add tags<input id="bx-addtag" placeholder="e.g. honeymoon"></label>
       <label>Remove tags<input id="bx-rmtag" placeholder="e.g. old"></label>

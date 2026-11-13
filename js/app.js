@@ -408,7 +408,7 @@ function renderTransactions() {
         <input type="search" id="tf-q" placeholder="Search" value="${esc(f.q)}">
         <select id="tf-year">${opts(years().map(String), f.year, "All years")}</select>
         ${ownerTabs("tf-owner", f.owner)}
-        <select id="tf-account">${opts(az(CFG.accounts.map((a) => a.name)), f.account, "All accounts")}</select>
+        <select id="tf-account">${opts(az(new Set([...Model.spendingAccounts(CFG).map((a) => a.name), ...(f.account ? [f.account] : [])])), f.account, "All accounts")}</select>
         <select id="tf-category">${opts(az(filterCategories(f.year, f.category)), f.category, f.year ? `All ${f.year} categories` : "All categories")}</select>
         <label class="muted"><input type="checkbox" id="tf-flagged" ${f.flagged ? "checked" : ""}> Needs attention</label>
         ${f.ids ? `<span class="pill">Linked to a to-do (${f.ids.length})</span>` : ""}
@@ -460,12 +460,13 @@ let editing = null;
 
 function openTx(tx) {
   editing = tx || null;
-  const t = tx || { date: todayIso(), desc: "", amount: "", category: "", account: ui.lastAccount || "", toAccount: "", notes: "", tags: "" };
+  const t = tx || { date: todayIso(), desc: "", amount: "", category: "", account: ui.lastAccount || (Model.spendingAccounts(CFG).find((a) => a.owner === "joint") || {}).name || "", toAccount: "", notes: "", tags: "" };
   $("#tx-title").textContent = tx ? "Edit transaction" : "Add transaction";
   formTx.category.innerHTML = catOptions(t.category, "Choose…");
-  const pick = (keep) => az(new Set([...Model.openAccounts(CFG).map((a) => a.name), ...(keep ? [keep] : [])]));
-  formTx.account.innerHTML = opts(pick(t.account), t.account, "Choose…");
-  formTx.toAccount.innerHTML = opts(pick(t.toAccount), t.toAccount, "Choose…");
+  // Account: the spending accounts (plus the row's own, when editing an older one). To / Put into: any open account
+  const pick = (list, keep) => az(new Set([...list.map((a) => a.name), ...(keep ? [keep] : [])]));
+  formTx.account.innerHTML = opts(pick(Model.spendingAccounts(CFG), t.account), t.account, "Choose…");
+  formTx.toAccount.innerHTML = opts(pick(Model.openAccounts(CFG), t.toAccount), t.toAccount, "Choose…");
   for (const k of ["date", "desc", "amount", "notes", "tags"]) formTx[k].value = t[k] ?? "";
   $("#desc-list").innerHTML = [...new Set(Store.transactions().map((x) => x.desc))].slice(-400).map((d) => `<option value="${esc(d)}">`).join("");
   $("#tx-delete").hidden = !tx;

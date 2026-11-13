@@ -38,24 +38,24 @@ function reviewSection() {
     </div>
     <p class="hint">From a bank statement. These don't count until you confirm them. <span class="guess-key">Italic</span> categories are guesses.</p>
     <div class="table-wrap"><table class="review-table">
-      <thead><tr><th><input type="checkbox" id="rv-all" title="Select all"></th>${sortTh(reviewUi.sort, "date", "Date")}${sortTh(reviewUi.sort, "desc", "Description")}${sortTh(reviewUi.sort, "in", "In", "num")}${sortTh(reviewUi.sort, "out", "Out", "num")}${sortTh(reviewUi.sort, "account", "Account")}${sortTh(reviewUi.sort, "category", "Category")}<th>Other account / Tags</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="rv-all" title="Select all"></th>${sortTh(reviewUi.sort, "date", "Date")}${sortTh(reviewUi.sort, "desc", "Description")}${sortTh(reviewUi.sort, "in", "In", "num")}${sortTh(reviewUi.sort, "out", "Out", "num")}${sortTh(reviewUi.sort, "account", "Account")}${sortTh(reviewUi.sort, "category", "Category")}<th>Other account / Tags</th></tr></thead>
       <tbody>
       ${shown.map((r) => {
         const m = matches.get(r.id);
         const tr = isTransfer(r.category);
         return `<tr data-id="${esc(r.id)}" class="${m ? "dup-row" : ""}">
-          <td><input type="checkbox" class="rv-sel" ${reviewUi.selected.has(r.id) ? "checked" : ""}></td>
+          <td class="nowrap rv-first"><input type="checkbox" class="rv-sel" ${reviewUi.selected.has(r.id) ? "checked" : ""}> <button class="small primary rv-ok" title="Confirm">${icon("check")}</button> <button class="small ghost rv-del" title="Remove (duplicate or not needed)">${icon("x")}</button></td>
           <td class="nowrap"><span class="month-dot" style="background:${Model.MONTH_COLORS[+r.date.slice(5, 7) - 1][0]}"></span>${fmtDate(r.date)}</td>
-          <td>${esc(r.desc)}${m ? `<div><span class="pill dup">possible duplicate</span> <span class="muted">${fmtDate(m.date)} · ${esc(m.desc)} · ${money(m.amount, false)}</span></div>` : ""}</td>
-          <td class="num in">${r.dir === "in" ? money(r.amount, false) : ""}</td>
-          <td class="num out">${r.dir === "out" ? money(r.amount, false) : ""}</td>
-          <td class="muted">${esc(r.account)}</td>
+          <td>${esc(r.desc)}${m ? `<div><span class="pill dup">possible duplicate</span> <span class="muted">${fmtDate(m.date)} · ${esc(m.desc)} · ${money(m.amount, false)}</span></div>` : ""}
+            <input class="rv-note" placeholder="Add a note (optional)" value="${esc(r.notes || "")}"></td>
+          <td class="num in"><input class="rv-amt" data-dir="in" type="number" step="0.01" min="0" value="${r.dir === "in" ? r.amount : ""}" placeholder="–" title="Money in"></td>
+          <td class="num out"><input class="rv-amt" data-dir="out" type="number" step="0.01" min="0" value="${r.dir === "out" ? r.amount : ""}" placeholder="–" title="Money out"></td>
+          <td><select class="rv-acct">${opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), r.account])), r.account)}</select></td>
           <td><select class="rv-cat${r.guess ? " guess" : ""}">${catOpts(r.category)}</select></td>
           <td>${tr ? `<select class="rv-other" title="${r.dir === "in" ? "Money came FROM" : "Money went TO"}">${acctOpts(r.toAccount, r.account)}</select>`
                    : isSavings(r.category) ? `<select class="rv-other" title="Which of our accounts the savings went into (optional)">${opts(az(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== r.account)), r.toAccount, "Put into (optional)")}</select>`
-                   : `<input class="rv-tags" placeholder="tags (optional)" value="${esc(r.tags || "")}">`}</td>
-          <td class="nowrap"><button class="small primary rv-ok" title="Confirm">${icon("check")}</button> <button class="small ghost rv-del" title="Remove (duplicate or not needed)">${icon("x")}</button></td></tr>`;
-      }).join("") || `<tr><td colspan="9" class="muted">Nothing here with this filter.</td></tr>`}
+                   : `<input class="rv-tags" placeholder="tags (optional)" value="${esc(r.tags || "")}">`}</td></tr>`;
+      }).join("") || `<tr><td colspan="8" class="muted">Nothing here with this filter.</td></tr>`}
       </tbody></table></div>
     <div class="row" style="margin-top:8px">
       <span class="muted" id="rv-selcount">${reviewUi.selected.size} selected</span>
@@ -73,6 +73,7 @@ function wireReview() {
   const byId = (id) => Store.transactions().find((t) => t.id === id);
   const rowOf = (el) => el.closest("tr[data-id]");
   const isTransfer = (c) => (CFG.categoryByName.get(c) || {}).kind === "Transfer";
+  const isSavings = (c) => (CFG.categoryByName.get(c) || {}).kind === "Savings";
 
   // Read what's on screen for a row (choices aren't saved until confirmed, except category changes)
   function choiceFor(tr) {
@@ -80,6 +81,7 @@ function wireReview() {
       category: tr.querySelector(".rv-cat").value,
       other: tr.querySelector(".rv-other")?.value || "",
       tags: tr.querySelector(".rv-tags")?.value.trim() ?? undefined,
+      notes: tr.querySelector(".rv-note")?.value.trim() ?? undefined,
     };
   }
   function problem(row, c) {
@@ -123,6 +125,21 @@ function wireReview() {
     } else if (e.target.classList.contains("rv-other")) {
       const row = byId(tr.dataset.id);
       await Store.saveTx({ ...row, toAccount: e.target.value });
+    } else if (e.target.classList.contains("rv-note")) {
+      const row = byId(tr.dataset.id);
+      await Store.saveTx({ ...row, notes: e.target.value.trim() });
+    } else if (e.target.classList.contains("rv-acct")) {
+      // Which account the bank row belongs to (e.g. it was imported into the wrong one)
+      const row = byId(tr.dataset.id), acct = e.target.value;
+      await Store.saveTx({ ...row, account: acct, toAccount: row.toAccount === acct ? "" : row.toAccount });
+    } else if (e.target.classList.contains("rv-amt")) {
+      // Amount in the In or Out box. Typing in one box makes the row that direction; empty both = not changed
+      const row = byId(tr.dataset.id), v = Model.r2(parseFloat(e.target.value));
+      if (!(v > 0)) {
+        if (e.target.value.trim() === "" && e.target.dataset.dir === row.dir) { toast("Type an amount in In or Out (or remove the row with ×)."); e.target.value = row.amount; }
+        return;
+      }
+      await Store.saveTx({ ...row, amount: v, dir: e.target.dataset.dir });
     }
   };
   root.querySelector("tbody").onclick = (e) => {

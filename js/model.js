@@ -268,7 +268,7 @@ const Model = (() => {
   function resolveReview(cfg, row, choice) {
     const category = choice.category;
     const kind = (cfg.categoryByName.get(category) || {}).kind || "Expense";
-    const t = { ...row, category, tags: choice.tags ?? row.tags ?? "", review: false, guess: false };
+    const t = { ...row, category, tags: choice.tags ?? row.tags ?? "", notes: choice.notes ?? row.notes ?? "", review: false, guess: false };
     if (kind === "Transfer" || (kind === "Savings" && choice.other)) {
       if (row.dir === "in") { t.account = choice.other; t.toAccount = row.account; }
       else { t.account = row.account; t.toAccount = choice.other; }

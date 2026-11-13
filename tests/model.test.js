@@ -461,4 +461,11 @@ t("statement import: possible duplicates and an overlap with what's already impo
   assert.strictEqual(Model.statementCheck(saved, [{ date: "2026-12-01", desc: "X", amount: 99, dir: "out", account: "Joint Bills", _dup: false }]).overlap, null);
 });
 
+t("review: an edited amount, direction, account and note are kept when confirmed", () => {
+  const row = { id: "r9", date: "2026-11-02", desc: "REFUND", amount: 20, dir: "in", account: "Justin's Spending", notes: "from the bank", review: true };
+  const out = Model.resolveReview(CFG, row, { category: "Groceries", notes: "returned the shoes" });
+  assert.strictEqual(J([out.amount, out.account, out.notes, out.review]), J([-20, "Justin's Spending", "returned the shoes", false]));   // money in on a cost = refund
+  assert.strictEqual(Model.resolveReview(CFG, row, { category: "Groceries" }).notes, "from the bank");   // no note given -> keep the row's
+});
+
 console.log(`\n${n} tests passed`);

@@ -189,7 +189,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; }
 .attention-card .count { background: var(--warn); }
 .review-title, .attention-title { margin: 0; font-size: 15px; }
 .review-table td { vertical-align: middle; }
-.review-table select, .review-table input:not([type=checkbox]) { width: 100%; min-width: 150px; height: 30px; }
+.review-table select, .review-table input:not([type=checkbox]) { width: 100%; min-width: 110px; height: 30px; }
 .review-table select.guess { font-style: italic; color: var(--muted); }
 .review-table td.in { color: var(--good); font-weight: 500; } .review-table td.out { font-weight: 500; }
 b.in { color: var(--good); }
@@ -356,3 +356,14 @@ th.sortable .sort-arrow { display: inline-block; margin-left: 4px; font-size: 9p
 th.sortable:hover .sort-arrow { color: var(--muted); }
 th.sortable.sorted { color: var(--ink); }
 th.sortable.sorted .sort-arrow { color: var(--accent); }
+.review-table input.rv-amt { min-width: 0; width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
+.review-table td.in, .review-table td.out { width: 1%; }
+.review-table td.in .rv-amt { color: var(--good); }
+.review-table select.rv-acct { min-width: 120px; }
+.review-table input.rv-note { min-width: 150px !important; }
+.review-table td.rv-first { width: 1%; }
+/* Narrower windows: Other account / Tags shrinks first so ✓ and × stay on screen */
+@media (max-width: 1400px) { .review-table select, .review-table input:not([type=checkbox]) { min-width: 92px; } .review-table select.rv-acct { min-width: 104px; } .review-table input.rv-note { min-width: 130px !important; } }
+.review-table input.rv-note { display: block; margin-top: 4px; min-width: 200px; width: 100%; height: 26px; font-size: 12.5px; border-color: var(--line-2); background: var(--subtle); }
+.review-table .rv-note:focus { background: var(--bg); }
+.review-table .rv-note:placeholder-shown { color: var(--faint); }

@@ -16,7 +16,7 @@ function batchBar(rows, shown) {
   const picked = rows.filter((t) => ids.includes(t.id));
   const sum = picked.reduce((s, t) => s + (Model.kindOf(CFG, t) === "Transfer" ? 0 : t.amount), 0);
   const allOnPage = shown.every((t) => batchUi.sel.has(t.id) || batchUi.allMatching);
-  const accts = Model.openAccounts(CFG).map((a) => a.name);
+  const accts = az(Model.openAccounts(CFG).map((a) => a.name));
   return `<div class="batch-bar" id="batch-bar">
     <div class="row batch-top">
       <b>${ids.length.toLocaleString()} selected</b><span class="muted">· ${money(sum, false)}</span>
@@ -37,7 +37,7 @@ function batchBar(rows, shown) {
     <div class="row">
       <button class="primary" id="bx-apply">Apply to ${ids.length.toLocaleString()}</button>
       <button id="bx-dup" title="Make new transactions copied from these">${icon("plus")}Duplicate ${ids.length.toLocaleString()}</button>
-      ${(() => { const open = Model.todoList(Store.allCfg()).filter((t) => !t.done); return `<select id="bx-todo" title="Attach these transactions to a to-do item">${opts([...open.map((t) => [t.id, t.text.length > 40 ? `${t.text.slice(0, 39)}…` : t.text]), ["__new__", "+ New to-do with these…"]], "", "Link to to-do…")}</select>`; })()}
+      ${(() => { const open = Model.todoList(Store.allCfg()).filter((t) => !t.done); return `<select id="bx-todo" title="Attach these transactions to a to-do item">${opts([...open.slice().sort((a, b) => a.text.localeCompare(b.text, undefined, { sensitivity: "base", numeric: true })).map((t) => [t.id, t.text.length > 40 ? `${t.text.slice(0, 39)}…` : t.text]), ["__new__", "+ New to-do with these…"]], "", "Link to to-do…")}</select>`; })()}
       <button class="danger" id="bx-delete">Delete ${ids.length.toLocaleString()}</button>
       <span class="error" id="bx-error"></span>
     </div>

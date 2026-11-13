@@ -47,7 +47,7 @@ function reorgCard() {
         ${open ? `<table class="edit-table ro-list"><tbody>${g.steps.map((s) => `
           <tr data-id="${esc(s.tx.id)}"><td><input type="checkbox" class="ro-sel" ${reorgUi.skip.has(s.tx.id) ? "" : "checked"}></td>
             <td class="nowrap">${fmtDate(s.tx.date)}</td><td>${esc(s.tx.desc)}</td><td class="num">${money(s.tx.amount, false)}</td>
-            <td><select class="ro-to">${opts(catNames, reorgUi.override[s.tx.id] || s.to)}</select></td>
+            <td><select class="ro-to">${opts(az(catNames), reorgUi.override[s.tx.id] || s.to)}</select></td>
             <td class="muted">${esc(s.reason)}${s.addTag ? ` · tag <span class="pill">${esc(s.addTag)}</span>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}
       </div>`;
     }).join("") : `<p class="muted">Nothing to change for ${y}: it's already organized.</p>`}

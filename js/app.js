@@ -8,6 +8,31 @@ const money = (n, dash = true) => (dash && Math.abs(n) < 0.005 ? "–" : (n < 0 
 // "2026-10-24" -> "Oct 24, 2026"
 const fmtDate = (d) => `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// A to Z, ignoring capitals, numbers in natural order ("Card 2" before "Card 10"). For account and
+// category drop-downs; months, years and fixed choices keep their own order.
+const az = (names) => [...names].sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base", numeric: true }));
+// ---- Click-to-sort column headers ----
+// state = { key, dir: 1 | -1 }. A header cell that sorts; clicking it again flips the order.
+const sortTh = (state, key, label, cls = "") => {
+  const on = state.key === key;
+  return `<th class="sortable ${cls}${on ? " sorted" : ""}" data-sort="${key}" aria-sort="${on ? (state.dir > 0 ? "ascending" : "descending") : "none"}" title="Sort by ${esc(label)}">${label}<span class="sort-arrow">${on ? (state.dir > 0 ? "▲" : "▼") : "↕"}</span></th>`;
+};
+// Click handling for the headers under `root`: same column flips the order, a new column starts with
+// firstDir(key) (e.g. newest / biggest first for dates and amounts).
+function wireSort(root, state, redraw, firstDir = () => 1) {
+  root.querySelectorAll("th[data-sort]").forEach((th) => (th.onclick = () => {
+    const k = th.dataset.sort;
+    if (state.key === k) state.dir = -state.dir; else { state.key = k; state.dir = firstDir(k); }
+    redraw();
+  }));
+}
+// Compare two values for sorting: numbers as numbers, text A to Z (blank last)
+function cmpVal(a, b) {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  const x = String(a ?? ""), y = String(b ?? "");
+  if (!x || !y) return x ? -1 : y ? 1 : 0;
+  return x.localeCompare(y, undefined, { sensitivity: "base", numeric: true });
+}
 const opts = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : "") +
   list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}"${val === sel ? " selected" : ""}>${esc(lab)}</option>`; }).join("");
 
@@ -49,7 +74,7 @@ const OLDER = "__older__";
 function catOptions(sel, blank, filter = () => true, all = false) {
   const list = (all ? CFG.categories : Model.currentCategories(CFG, Store.transactions(), new Date().getFullYear(), [sel])).filter(filter);
   const hidden = CFG.categories.filter(filter).length - list.length;
-  return opts(list.map((c) => c.name), sel, blank) + (!all && hidden > 0 ? `<option value="${OLDER}">Show older categories… (${hidden})</option>` : "");
+  return opts(az(list.map((c) => c.name)), sel, blank) + (!all && hidden > 0 ? `<option value="${OLDER}">Show older categories… (${hidden})</option>` : "");
 }
 // Categories for the Transactions filter: the picked year's categories (list order), or all of them
 function filterCategories(year, keep) {
@@ -358,7 +383,13 @@ function renderTransactions() {
     (!q || `${t.desc} ${t.notes} ${t.tags} ${t.category} ${t.amount}`.toLowerCase().includes(q)) &&
     (!f.flagged || Model.openIssues(CFG, t).length) &&
     (!f.ids || f.ids.includes(t.id)));
-  rows.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
+  // Sort by the clicked column (default: newest first). Ties fall back to newest first.
+  const srt = ui.txSort || (ui.txSort = { key: "date", dir: -1 });
+  const sortVal = {
+    date: (t) => t.date, desc: (t) => t.desc, amount: (t) => +t.amount || 0, category: (t) => t.category,
+    account: (t) => `${t.account}${t.toAccount ? " → " + t.toAccount : ""}`, owner: (t) => Model.ownerLabel(CFG, Model.ownerOf(CFG, t)),
+    notes: (t) => `${t.notes || ""} ${t.tags || ""}`.trim() }[srt.key] || ((t) => t.date);
+  rows.sort((a, b) => srt.dir * cmpVal(sortVal(a), sortVal(b)) || (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
   // Totals for the rows shown: income in, spending and savings out (transfers are just money moving)
   const sums = { Income: 0, Expense: 0, Savings: 0 };
   for (const t of rows) { const k = Model.kindOf(CFG, t); if (k in sums) sums[k] += t.amount; }
@@ -377,8 +408,8 @@ function renderTransactions() {
         <input type="search" id="tf-q" placeholder="Search" value="${esc(f.q)}">
         <select id="tf-year">${opts(years().map(String), f.year, "All years")}</select>
         ${ownerTabs("tf-owner", f.owner)}
-        <select id="tf-account">${opts(CFG.accounts.map((a) => a.name), f.account, "All accounts")}</select>
-        <select id="tf-category">${opts(filterCategories(f.year, f.category), f.category, f.year ? `All ${f.year} categories` : "All categories")}</select>
+        <select id="tf-account">${opts(az(CFG.accounts.map((a) => a.name)), f.account, "All accounts")}</select>
+        <select id="tf-category">${opts(az(filterCategories(f.year, f.category)), f.category, f.year ? `All ${f.year} categories` : "All categories")}</select>
         <label class="muted"><input type="checkbox" id="tf-flagged" ${f.flagged ? "checked" : ""}> Needs attention</label>
         ${f.ids ? `<span class="pill">Linked to a to-do (${f.ids.length})</span>` : ""}
         ${f.q || f.year || f.owner !== "all" || f.account || f.category || f.flagged || f.ids ? `<button class="small" id="tf-reset" title="Clear every filter: all years, Household, all accounts, all categories">${icon("x")}Reset filters</button>` : ""}
@@ -386,7 +417,7 @@ function renderTransactions() {
         <span class="tx-sums muted">${rows.length.toLocaleString()} rows · Income <b class="pos">${money(sums.Income, false)}</b> − Spent <b>${money(sums.Expense, false)}</b> − Saved <b>${money(sums.Savings, false)}</b> = <b class="${net < -0.005 ? "neg" : "pos"}" title="Income minus spending and savings. Transfers aren't counted.">${money(net, false)}</b></span>
       </div>
       ${batchBar(rows, shown)}
-      <div class="table-wrap"><table id="tx-table"><thead><tr>${batchHead(shown)}<th>Date</th><th>Description</th><th class="num">Amount</th><th>Category</th><th>Account</th><th>Owner</th><th>Notes / Tags</th></tr></thead><tbody>
+      <div class="table-wrap"><table id="tx-table"><thead><tr>${batchHead(shown)}${sortTh(srt, "date", "Date")}${sortTh(srt, "desc", "Description")}${sortTh(srt, "amount", "Amount", "num")}${sortTh(srt, "category", "Category")}${sortTh(srt, "account", "Account")}${sortTh(srt, "owner", "Owner")}${sortTh(srt, "notes", "Notes / Tags")}</tr></thead><tbody>
         ${shown.map((t) => {
           const iss = Model.openIssues(CFG, t).map((i) => i.label), k = Model.kindOf(CFG, t);
           const picked = batchUi.allMatching || batchUi.sel.has(t.id);
@@ -420,6 +451,7 @@ function renderTransactions() {
     if (tr) openTx(Store.transactions().find((t) => t.id === tr.dataset.id));
   };
   wireBatch(rows, shown);
+  wireSort($("#tx-table thead"), srt, () => { ui.tx.page = 0; renderTransactions(); }, (k) => (k === "date" || k === "amount" ? -1 : 1));
 }
 
 // --------------------------------------------------------------------------------- add / edit dialog
@@ -431,7 +463,7 @@ function openTx(tx) {
   const t = tx || { date: todayIso(), desc: "", amount: "", category: "", account: ui.lastAccount || "", toAccount: "", notes: "", tags: "" };
   $("#tx-title").textContent = tx ? "Edit transaction" : "Add transaction";
   formTx.category.innerHTML = catOptions(t.category, "Choose…");
-  const pick = (keep) => [...new Set([...Model.openAccounts(CFG).map((a) => a.name), ...(keep ? [keep] : [])])];
+  const pick = (keep) => az(new Set([...Model.openAccounts(CFG).map((a) => a.name), ...(keep ? [keep] : [])]));
   formTx.account.innerHTML = opts(pick(t.account), t.account, "Choose…");
   formTx.toAccount.innerHTML = opts(pick(t.toAccount), t.toAccount, "Choose…");
   for (const k of ["date", "desc", "amount", "notes", "tags"]) formTx[k].value = t[k] ?? "";

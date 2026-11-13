@@ -348,3 +348,11 @@ tr.moved td { background: var(--accent-bg); }
 .pd-list td:first-child, .pd-list th:first-child { width: 1%; white-space: nowrap; }
 #mp-sum .banner { flex-wrap: nowrap; align-items: flex-start; }
 #mp-sum .banner .ico { margin-top: 2px; }
+
+/* ---- Click-to-sort column headers ---- */
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortable:hover { color: var(--ink); }
+th.sortable .sort-arrow { display: inline-block; margin-left: 4px; font-size: 9px; color: #C4C8CF; vertical-align: 1px; }
+th.sortable:hover .sort-arrow { color: var(--muted); }
+th.sortable.sorted { color: var(--ink); }
+th.sortable.sorted .sort-arrow { color: var(--accent); }

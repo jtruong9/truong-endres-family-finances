@@ -27,7 +27,7 @@ $("#btn-paycheck").onclick = () => {
   $("#pay-p1-label").textContent = `${CFG.people.p1}'s net pay`;
   $("#pay-p2-label").textContent = `${CFG.people.p2}'s net pay`;
   const hub = CFG.accounts.find((a) => /hub/i.test(a.name)) || CFG.accounts[0];
-  formPay.account.innerHTML = opts(Model.openAccounts(CFG).map((a) => a.name), hub && hub.name);
+  formPay.account.innerHTML = opts(az(Model.openAccounts(CFG).map((a) => a.name)), hub && hub.name);
   payPreview();
   dlgPay.showModal();
   formPay.p1.focus();
@@ -75,7 +75,7 @@ function renderBills() {
         ${st.map((b, i) => `<tr data-i="${i}">${moveBtns}
           <td><input data-k="name" value="${esc(b.name)}"></td>
           <td><select data-k="category">${catOptions(b.category, "")}</select></td>
-          <td><select data-k="account">${opts([...new Set([...Model.openAccounts(CFG).map((a) => a.name), b.account].filter(Boolean))], b.account, "")}</select></td>
+          <td><select data-k="account">${opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), b.account].filter(Boolean))), b.account, "")}</select></td>
           <td><input data-k="amount" type="number" step="0.01" value="${b.amount ?? ""}" placeholder="varies"></td>
           <td><input data-k="day" type="number" min="1" max="31" value="${b.day}"></td>
           <td><input data-k="match" value="${esc(b.match || "")}" placeholder="e.g. Spotify"></td>
@@ -112,7 +112,7 @@ function renderBills() {
 // --------------------------------------------------------------------------------- import
 let pending = null;   // { rows, source }
 function renderImport() {
-  const accts = opts(Model.openAccounts(CFG).map((a) => a.name), "", "Choose account…");
+  const accts = opts(az(Model.openAccounts(CFG).map((a) => a.name)), "", "Choose account…");
   $("#tab-import").innerHTML = `
     ${pageHead("Import", "Bring in bank statements or your old spreadsheet")}
     <div class="two">
@@ -224,8 +224,8 @@ function drawPreview() {
 // --------------------------------------------------------------------------------- settings
 function renderSettings() {
   const ownerOpts = (sel) => opts([["joint", CFG.people.joint], ["p1", CFG.people.p1], ["p2", CFG.people.p2]], sel);
-  const acctOpts = (sel) => opts([...new Set([...Model.openAccounts(CFG).map((a) => a.name), sel].filter(Boolean))], sel, "");
-  const catOpts = (sel) => opts(CFG.categories.map((c) => c.name), sel, "");
+  const acctOpts = (sel) => opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), sel].filter(Boolean))), sel, "");
+  const catOpts = (sel) => opts(az(CFG.categories.map((c) => c.name)), sel, "");
   const del = `<td><button class="small ghost" data-del title="Remove">Remove</button></td>`;
   // Categories & budgets shows one year's categories (this year by default) or all of them
   const thisYear = new Date().getFullYear();
@@ -255,7 +255,7 @@ function renderSettings() {
       <table class="edit-table" id="st-accts"><thead><tr><th></th><th>Name</th><th>Owner</th><th>Type</th><th>In account</th><th>Starting balance</th><th>…as of date</th><th>Closed</th><th>Note</th><th></th></tr></thead><tbody>
       ${CFG.accounts.map((a) => `<tr data-orig="${esc(a.name)}">${moveBtns}<td><input data-k="name" value="${esc(a.name)}"></td><td><select data-k="owner">${ownerOpts(a.owner)}</select></td>
         <td><select data-k="type">${opts(ACCT_TYPES, a.type)}</select></td>
-        <td><select data-k="in">${opts(CFG.accounts.filter((x) => !Model.isPot(x) && x.name !== a.name).map((x) => x.name), a.in || "", "—")}</select></td>
+        <td><select data-k="in">${opts(az(CFG.accounts.filter((x) => !Model.isPot(x) && x.name !== a.name).map((x) => x.name)), a.in || "", "—")}</select></td>
         <td><input data-k="openingBalance" type="number" step="0.01" value="${a.openingBalance ?? ""}" placeholder="balance" style="width:110px"></td>
         <td><input data-k="openingDate" type="date" value="${esc(a.openingDate || "")}"></td><td><input data-k="closed" type="checkbox" ${a.closed ? "checked" : ""}></td><td><input data-k="note" value="${esc(a.note || "")}"></td>${del}</tr>`).join("")}
       </tbody></table><div class="row" style="margin-top:8px"><button data-add="st-accts">${icon("plus")}Add account</button><button id="st-accts-save" class="primary">Save accounts</button><span class="hint" id="st-accts-moved" hidden>Order changed. Click Save accounts to keep it.</span></div></div>
@@ -294,7 +294,7 @@ function renderSettings() {
     return o;
   });
   const templates = {
-    "st-accts": `<tr>${moveBtns}<td><input data-k="name" value=""></td><td><select data-k="owner">${ownerOpts("joint")}</select></td><td><select data-k="type">${opts(ACCT_TYPES, "Checking")}</select></td><td><select data-k="in">${opts(CFG.accounts.filter((x) => !Model.isPot(x)).map((x) => x.name), "", "—")}</select></td><td><input data-k="openingBalance" type="number" step="0.01" style="width:110px"></td><td><input data-k="openingDate" type="date"></td><td><input data-k="closed" type="checkbox"></td><td><input data-k="note"></td>${del}</tr>`,
+    "st-accts": `<tr>${moveBtns}<td><input data-k="name" value=""></td><td><select data-k="owner">${ownerOpts("joint")}</select></td><td><select data-k="type">${opts(ACCT_TYPES, "Checking")}</select></td><td><select data-k="in">${opts(az(CFG.accounts.filter((x) => !Model.isPot(x)).map((x) => x.name)), "", "—")}</select></td><td><input data-k="openingBalance" type="number" step="0.01" style="width:110px"></td><td><input data-k="openingDate" type="date"></td><td><input data-k="closed" type="checkbox"></td><td><input data-k="note"></td>${del}</tr>`,
     "st-split": `<tr><td><select data-k="toAccount">${acctOpts("")}</select></td><td><select data-k="mode">${opts([["fixed", "Fixed $"], ["percent", "Percent %"], ["rest", "Rest"]], "fixed")}</select></td><td><input data-k="value" type="number" step="0.01"></td>${del}</tr>`,
     "st-cats": `<tr>${moveBtns}<td><input data-k="name"></td><td><input data-k="group" list="group-list"></td><td><select data-k="kind">${opts(["Income", "Savings", "Expense", "Transfer"], "Expense")}</select></td><td><input data-k="budget" type="number" step="0.01"></td><td class="num muted">new</td>${del}</tr>`,
     "st-rules": `<tr><td><input data-k="match"></td><td><select data-k="category">${catOpts("")}</select></td>${del}</tr>`,

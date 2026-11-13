@@ -171,3 +171,8 @@ Public file: no amounts, account details or other personal financial data.
 
 ## 2026-11 — Transactions: one "Reset filters" button
 - **Decided:** whenever any Transactions filter is set (search, year, owner, account, category, Needs attention, or a to-do's linked rows), a **Reset filters** button appears and puts them all back: all years, Household, all accounts, all categories, no search. It replaces the to-do "Show all" button.
+
+## 2026-11 — A to Z drop-downs; click-to-sort columns
+- **Decided (owners' choice):** every account and category drop-down (and the review/To-do pickers) lists names **A to Z** (`az()`: ignores capitals, natural number order). The drag-to-reorder order still drives the Settings tables, the Summary rows, Bills and Goals. Months, years and fixed choices (Fixed / Percent / Rest, owner buttons) keep their natural order.
+- **Click-to-sort headers** (`sortTh` + `wireSort` + `cmpVal` in app.js) on **Transactions** (all 7 columns, across all pages; default newest first; dates and amounts start biggest/newest first), **To review** (Date, Description, In, Out, Account, Category; default oldest first), and **Compare years** (Category, each year, % change; sorts within each group, groups stay in place). Clicking the same header flips the order.
+- **Rejected:** alphabetical everywhere (would make the category drag order meaningless); sorting the Rental and Account flows tables.

@@ -62,7 +62,11 @@ function renderSummary() {
   const ys = $("#sm-year"); if (ys) ys.onchange = (e) => { ui.year = +e.target.value; renderSummary(); };
   wireOwnerTabs("sm-owner", (o) => { ui.owner = o; renderSummary(); });
   $("#sm-export").onclick = () => Importers.exportXlsx(CFG, Store.transactions(), `Truong_Endres_Family_Finances_${todayIso()}.xlsx`);
-  if (v === "year") wireYearView(); else { const pm = $("#cmp-pm"); if (pm) pm.onchange = (e) => { ui.cmpPerMonth = e.target.checked; renderSummary(); }; }
+  if (v === "year") wireYearView(); else {
+    const pm = $("#cmp-pm"); if (pm) pm.onchange = (e) => { ui.cmpPerMonth = e.target.checked; renderSummary(); };
+    const th = $("#tab-summary .fx-table thead");
+    if (th) wireSort(th, ui.cmpSort, renderSummary, (k) => (k === "name" ? 1 : -1));
+  }
 }
 
 // --------------------------------------------------------------------------------- year view
@@ -340,9 +344,15 @@ function compareView() {
   const last = ys[ys.length - 1], prev = ys[ys.length - 2];
   let body = "";
   const allCats = summaryCategories(c.totals.keys());
+  // Sorting: rows are sorted within each group (groups keep their order). Default = the list order.
+  const srt = ui.cmpSort || (ui.cmpSort = { key: "", dir: 1 });
+  if (srt.key && srt.key !== "name" && srt.key !== "change" && !ys.includes(+srt.key)) srt.key = "";   // that year scrolled off
+  const change = (name) => { const a = val(name, prev), b = val(name, last); return a ? (b - a) / Math.abs(a) : -Infinity; };
+  const sortKey = (name) => (srt.key === "name" ? name : srt.key === "change" ? change(name) : val(name, +srt.key));
   for (const g of CFG.groups) {
     const cats = allCats.filter((x) => x.group === g && x.kind !== "Transfer" && ys.some((y) => val(x.name, y)));
     if (!cats.length) continue;
+    if (srt.key) cats.sort((a, b) => srt.dir * cmpVal(sortKey(a.name), sortKey(b.name)));
     const kind = cats[0].kind;
     const gsum = (y) => cats.reduce((s, x) => s + val(x.name, y), 0);
     const line = (name, v, cls) => {
@@ -360,6 +370,6 @@ function compareView() {
       <label class="fx-check"><input type="checkbox" id="cmp-pm" ${perMonth ? "checked" : ""}> Average per month</label>
       <span class="hint">${perMonth ? `Per-month averages make ${last} (${c.months[last]} months so far) fair to compare.` : `Full-year totals. ${last} has only ${c.months[last]} month(s) so far.`} Last column: change ${prev} → ${last}.</span></div>
     <div class="table-wrap"><table class="fx-table">
-      <thead><tr><th class="fx-sticky">Category</th>${ys.map((y) => `<th class="num">${y}</th>`).join("")}<th>Trend</th><th class="num">${prev}→${last}</th></tr></thead>
+      <thead><tr>${sortTh(srt, "name", "Category", "fx-sticky")}${ys.map((y) => sortTh(srt, String(y), String(y), "num")).join("")}<th>Trend</th>${sortTh(srt, "change", `${prev}→${last}`, "num")}</tr></thead>
       <tbody>${body}</tbody></table></div></div>`;
 }

@@ -2,11 +2,15 @@
 // Nothing in the queue counts toward any total. Loaded after app.js.
 "use strict";
 
-const reviewUi = { account: "", selected: new Set(), showDupOnly: false };
+const reviewUi = { account: "", selected: new Set(), showDupOnly: false, sort: { key: "date", dir: 1 } };
 
+// Rows waiting for review, sorted by the clicked column (default: oldest first, like a statement)
 function reviewRows() {
+  const s = reviewUi.sort;
+  const val = { date: (t) => t.date, desc: (t) => t.desc, in: (t) => (t.dir === "in" ? +t.amount : -Infinity), out: (t) => (t.dir === "out" ? +t.amount : -Infinity),
+    account: (t) => t.account, category: (t) => t.category }[s.key] || ((t) => t.date);
   return Store.transactions().filter((t) => t.review && (!reviewUi.account || t.account === reviewUi.account))
-    .sort((a, b) => (a.date === b.date ? (a.desc < b.desc ? -1 : 1) : a.date < b.date ? -1 : 1));
+    .sort((a, b) => s.dir * cmpVal(val(a), val(b)) || (a.date === b.date ? (a.desc < b.desc ? -1 : 1) : a.date < b.date ? -1 : 1));
 }
 
 // Draws the queue at the top of the Transactions tab. Returns "" when there's nothing to review.
@@ -16,9 +20,9 @@ function reviewSection() {
   const rows = reviewRows();
   const matches = Model.findMatches(Model.buildMatchIndex(Store.transactions()), rows);
   const shown = reviewUi.showDupOnly ? rows.filter((r) => matches.has(r.id)) : rows;
-  const accts = [...new Set(all.map((t) => t.account))];
+  const accts = az(new Set(all.map((t) => t.account)));
   const catOpts = (sel) => catOptions(sel, "Choose category…");
-  const acctOpts = (sel, not) => opts(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== not), sel, "Which account?");
+  const acctOpts = (sel, not) => opts(az(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== not)), sel, "Which account?");
   const isTransfer = (c) => (CFG.categoryByName.get(c) || {}).kind === "Transfer";
   const isSavings = (c) => (CFG.categoryByName.get(c) || {}).kind === "Savings";
   reviewUi.selected = new Set([...reviewUi.selected].filter((id) => rows.some((r) => r.id === id)));
@@ -34,7 +38,7 @@ function reviewSection() {
     </div>
     <p class="hint">From a bank statement. These don't count until you confirm them. <span class="guess-key">Italic</span> categories are guesses.</p>
     <div class="table-wrap"><table class="review-table">
-      <thead><tr><th><input type="checkbox" id="rv-all" title="Select all"></th><th>Date</th><th>Description</th><th class="num">In</th><th class="num">Out</th><th>Account</th><th>Category</th><th>Other account / Tags</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="rv-all" title="Select all"></th>${sortTh(reviewUi.sort, "date", "Date")}${sortTh(reviewUi.sort, "desc", "Description")}${sortTh(reviewUi.sort, "in", "In", "num")}${sortTh(reviewUi.sort, "out", "Out", "num")}${sortTh(reviewUi.sort, "account", "Account")}${sortTh(reviewUi.sort, "category", "Category")}<th>Other account / Tags</th><th></th></tr></thead>
       <tbody>
       ${shown.map((r) => {
         const m = matches.get(r.id);
@@ -48,7 +52,7 @@ function reviewSection() {
           <td class="muted">${esc(r.account)}</td>
           <td><select class="rv-cat${r.guess ? " guess" : ""}">${catOpts(r.category)}</select></td>
           <td>${tr ? `<select class="rv-other" title="${r.dir === "in" ? "Money came FROM" : "Money went TO"}">${acctOpts(r.toAccount, r.account)}</select>`
-                   : isSavings(r.category) ? `<select class="rv-other" title="Which of our accounts the savings went into (optional)">${opts(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== r.account), r.toAccount, "Put into (optional)")}</select>`
+                   : isSavings(r.category) ? `<select class="rv-other" title="Which of our accounts the savings went into (optional)">${opts(az(Model.openAccounts(CFG).map((a) => a.name).filter((n) => n !== r.account)), r.toAccount, "Put into (optional)")}</select>`
                    : `<input class="rv-tags" placeholder="tags (optional)" value="${esc(r.tags || "")}">`}</td>
           <td class="nowrap"><button class="small primary rv-ok" title="Confirm">${icon("check")}</button> <button class="small ghost rv-del" title="Remove (duplicate or not needed)">${icon("x")}</button></td></tr>`;
       }).join("") || `<tr><td colspan="9" class="muted">Nothing here with this filter.</td></tr>`}
@@ -102,6 +106,7 @@ function wireReview() {
   }
 
   catPickerWire(root, "select.rv-cat, #rv-bulk-cat");
+  wireSort(root.querySelector(".review-table thead"), reviewUi.sort, () => renderTransactions(), (k) => (k === "in" || k === "out" ? -1 : 1));
   $("#rv-acct").onchange = (e) => { reviewUi.account = e.target.value; renderTransactions(); };
   $("#rv-dups").onchange = (e) => { reviewUi.showDupOnly = e.target.checked; renderTransactions(); };
 

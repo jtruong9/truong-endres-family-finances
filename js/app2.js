@@ -66,16 +66,25 @@ function renderBills() {
   const y = new Date().getFullYear();
   const st = Model.recurringStatus(CFG, Store.transactions(), y, ui.billMonth);
   const rec = CFG.recurring;
-  const fixed = rec.reduce((s, b) => s + (+b.amount || 0), 0);
+  const tot = Model.billTotals(rec);
+  // Checking bills come out of a bank account (normally Joint Bills); a card bill sits on the spending
+  // account its card statement is filed under (whose card), so it can show Paid from that statement.
+  const billAccts = (pay, cur) => opts(az(new Set([...(pay === "card" ? Model.spendingAccounts(CFG)
+    : Model.openAccounts(CFG).filter((a) => !Model.isPot(a))).map((a) => a.name), cur].filter(Boolean))), cur, "");
+  const box = (t, label, k) => `<div class="stat"><div class="label">${label}</div><div class="value">${money(t[k], false)}</div>
+    <div class="sub">a month · ${t.n[k]} bill${t.n[k] === 1 ? "" : "s"}${t.varies[k] ? ` (${t.varies[k]} vary)` : ""}</div></div>`;
+  const boxes = (t) => `${box(t, "All bills", "all")}${box(t, "By checking", "checking")}${box(t, "By credit card", "card")}`;
   $("#tab-bills").innerHTML = `
-    ${pageHead("Bills", `${money(fixed, false)} a month in fixed bills`,
+    ${pageHead("Bills", `${money(tot.all, false)} a month in fixed bills`,
       `<select id="bl-month">${opts(Model.MONTHS.map((m, i) => [String(i), `${m} ${y}`]), String(ui.billMonth))}</select>${rec.length ? `<button id="bl-log" class="primary">Log ${Model.MONTHS[ui.billMonth]} bills</button>` : ""}`)}
+    ${rec.length ? `<div class="cards" id="bl-totals">${boxes(tot)}</div>` : ""}
     <div class="card">
-      <div class="table-wrap"><table class="edit-table" id="bl-table"><thead><tr><th></th><th>Bill</th><th>Category</th><th>Paid from</th><th class="num">Amount</th><th>Due day</th><th>Match text (optional)</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="edit-table" id="bl-table"><thead><tr><th></th><th>Bill</th><th>Category</th><th>Paid by</th><th>Paid from</th><th class="num">Amount</th><th>Due day</th><th>Match text (optional)</th><th>Status</th><th></th></tr></thead><tbody>
         ${st.map((b, i) => `<tr data-i="${i}">${moveBtns}
           <td><input data-k="name" value="${esc(b.name)}"></td>
           <td><select data-k="category">${catOptions(b.category, "")}</select></td>
-          <td><select data-k="account">${opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), b.account].filter(Boolean))), b.account, "")}</select></td>
+          <td><select data-k="pay" title="Checking: paid from a bank account. Credit card: on a card statement">${opts([["checking", "Checking"], ["card", "Credit card"]], Model.billPay(b))}</select></td>
+          <td><select data-k="account" title="${Model.billPay(b) === "card" ? "Whose card: the account its card statement is filed under" : "The bank account it's paid from"}">${billAccts(Model.billPay(b), b.account)}</select></td>
           <td><input data-k="amount" type="number" step="0.01" value="${b.amount ?? ""}" placeholder="varies"></td>
           <td><input data-k="day" type="number" min="1" max="31" value="${b.day}"></td>
           <td><input data-k="match" value="${esc(b.match || "")}" placeholder="e.g. Spotify"></td>
@@ -91,11 +100,23 @@ function renderBills() {
   makeSortable($("#bl-table tbody"), "tr", () => ($("#bl-moved").hidden = false));
   const collect = () => $$("#tab-bills tbody tr").map((tr) => {
     const g = (k) => tr.querySelector(`[data-k="${k}"]`).value;
-    return { name: g("name").trim(), category: g("category"), account: g("account"), amount: g("amount") === "" ? null : +g("amount"), day: Math.min(31, Math.max(1, +g("day") || 1)), match: g("match").trim() };
+    return { name: g("name").trim(), category: g("category"), pay: g("pay"), account: g("account"), amount: g("amount") === "" ? null : +g("amount"), day: Math.min(31, Math.max(1, +g("day") || 1)), match: g("match").trim() };
   });
+  // Switching Checking / Credit card swaps the Paid from list (bank accounts vs whose card)
+  $("#bl-table tbody").addEventListener("change", (e) => {
+    if (e.target.dataset.k !== "pay") return;
+    const acct = e.target.closest("tr").querySelector('[data-k="account"]');
+    const card = e.target.value === "card";
+    acct.innerHTML = billAccts(e.target.value, "");
+    acct.value = card ? "" : (CFG.accountByName.has("Joint Bills") ? "Joint Bills" : "");
+    acct.title = card ? "Whose card: the account its card statement is filed under" : "The bank account it's paid from";
+    if (card) acct.focus();
+  });
+  // The boxes follow the table as you type (saved with Save bills)
+  $("#bl-table tbody").addEventListener("input", () => { const el = $("#bl-totals"); if (el) el.innerHTML = boxes(Model.billTotals(collect())); });
   const lg = $("#bl-log");
   if (lg) lg.onclick = () => openLogBills(y, ui.billMonth);
-  $("#bl-add").onclick = () => Store.setCfg("recurring", [...collect(), { name: "New bill", category: "", account: "Joint Bills", amount: null, day: 1, match: "" }]);
+  $("#bl-add").onclick = () => Store.setCfg("recurring", [...collect(), { name: "New bill", category: "", pay: "checking", account: "Joint Bills", amount: null, day: 1, match: "" }]);
   $("#bl-save").onclick = async () => { await Store.setCfg("recurring", collect().filter((b) => b.name)); toast("Bills saved."); };
   $("#tab-bills tbody").onclick = (e) => {
     const i = e.target.dataset.del;
@@ -106,7 +127,7 @@ function renderBills() {
   if (seed) seed.onclick = () => Store.setCfg("recurring", [
     ["Rent / Mortgage", "Rent / Mortgage"], ["Utilities", "Electricity / Gas Bill"], ["Water", "Water Bill"],
     ["Internet", "Internet Bill"], ["Phone", "Phone Bill"], ["Auto Insurance", "Auto Insurance"], ["Subscriptions", "Subscriptions"],
-  ].map(([name, category]) => ({ name, category, account: "Joint Bills", amount: null, day: 1, match: "" })));
+  ].map(([name, category]) => ({ name, category, pay: "checking", account: "Joint Bills", amount: null, day: 1, match: "" })));
 }
 
 // --------------------------------------------------------------------------------- import

@@ -95,6 +95,30 @@ t("recurring bill status", () => {
   assert.strictEqual(JSON.stringify(s.map((b) => b.status)), JSON.stringify(["Paid", "Overdue", "Due soon"]));
 });
 
+t("bills: checking vs credit card totals, card bills match their spending account", () => {
+  const bills = [
+    { name: "Rent", category: "Rent / Mortgage", account: "Joint Bills", amount: 1500, day: 1 },          // saved before "pay" existed
+    { name: "Internet", category: "Internet Bill", pay: "checking", account: "Joint Bills", amount: 40.1, day: 1 },
+    { name: "Streaming", category: "Subscriptions", pay: "card", account: "Joint Spending", amount: 15.99, day: 3 },
+    { name: "Gym", category: "Subscriptions", pay: "card", account: "Justin's Spending", amount: null, day: 5 },
+  ];
+  const tot = Model.billTotals(bills);
+  assert.strictEqual(JSON.stringify([tot.all, tot.checking, tot.card]), JSON.stringify([1556.09, 1540.1, 15.99]));
+  assert.strictEqual(JSON.stringify([tot.n.all, tot.n.checking, tot.n.card, tot.varies.card, tot.varies.checking]), JSON.stringify([4, 2, 2, 1, 0]));
+  assert.strictEqual(Model.billPay(bills[0]), "checking");
+  const c = Model.config((k, d) => (k === "recurring" ? bills : d));
+  // The card statement row is filed under Joint Spending: Streaming shows Paid, Gym (Justin's card) doesn't
+  const txs = [{ ...tx("2026-11-04", 15.99, "Subscriptions", "Joint Spending"), desc: "STREAMCO" }];
+  const s = Model.recurringStatus(c, txs, 2026, 10, new Date(2026, 10, 6));
+  assert.strictEqual(JSON.stringify(s.map((b) => b.status)), JSON.stringify(["Overdue", "Overdue", "Paid", "Overdue"]));
+  // Money flow: only checking bills count as "Bills listed", and a card bill doesn't turn a pot into the bills account
+  const f = Model.planFlow(c, [{ who: "p1", amount: 3000 }]);
+  const node = (id) => f.nodes.find((n) => n.id === id);
+  assert.strictEqual(JSON.stringify(node("out:Joint Bills").lines), JSON.stringify([["Bills listed", 1540.1]]));
+  assert.strictEqual(node("out:Joint Spending").label, "Joint spending");
+  assert.strictEqual(node("out:Justin's Spending").lines.length, 0);
+});
+
 t("issues flag bad rows", () => {
   assert.strictEqual(JSON.stringify(Model.issues(CFG, tx("2026-01-01", 5, "Transfer", "Joint Hub"))), JSON.stringify(["transfer has no To account"]));
   assert.strictEqual(JSON.stringify(Model.issues(CFG, tx("2026-01-01", 5, "Nope", "Joint Hub"))), JSON.stringify(['unknown category "Nope"']));

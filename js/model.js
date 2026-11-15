@@ -207,8 +207,27 @@ const Model = (() => {
     return { transfers: out, leftover: r2(left) };
   }
 
+  // How a bill is paid: "card" (a credit card, so it arrives on a card statement filed under a spending
+  // account) or "checking" (from a bank account, normally Joint Bills). Bills saved before this choice
+  // existed count as checking.
+  const billPay = (b) => (b && b.pay === "card" ? "card" : "checking");
+  // Monthly bill totals: all, by checking and by credit card. Bills with no fixed amount ("varies") are
+  // counted in n but add nothing to the sums.
+  function billTotals(bills) {
+    const out = { all: 0, checking: 0, card: 0, n: { all: 0, checking: 0, card: 0 }, varies: { all: 0, checking: 0, card: 0 } };
+    for (const b of bills) {
+      const k = billPay(b), amt = +b.amount || 0;
+      out.all += amt; out[k] += amt;
+      out.n.all++; out.n[k]++;
+      if (b.amount === null || b.amount === undefined || b.amount === "") { out.varies.all++; out.varies[k]++; }
+    }
+    for (const k of ["all", "checking", "card"]) out[k] = r2(out[k]);
+    return out;
+  }
+
   // Recurring bill status for a given month. A bill counts as paid by a transaction logged from the
   // Bills tab (t.bill), or one that month with the bill's category + account (+ match text, if set).
+  // For a card bill the account is the spending account its card statement is filed under.
   function recurringStatus(cfg, txs, year, month, today = new Date()) {
     return cfg.recurring.map((b) => {
       const paid = txs.filter((t) => isPosted(t) && inYear(t, year) && monthIdx(t) === month &&
@@ -620,7 +639,10 @@ const Model = (() => {
   const flowAccounts = (cfg, hub) => cfg.accounts.map((a, i) => ({ a, i })).filter(({ a }) => a.name !== hub)
     .sort((x, y) => acctRank(x.a) - acctRank(y.a) || x.i - y.i).map(({ a }) => a);
   const outLabel = (cfg, a, role) => (role === "save" ? "Savings" : role === "bills" ? "Recurring bills" : a.owner === "p1" || a.owner === "p2" ? `${cfg.people[a.owner]}'s spending` : a.owner === "joint" ? "Joint spending" : "Spending");
-  const acctRole = (cfg, a) => (a.type === "Savings" ? "save" : cfg.recurring.some((b) => b.account === a.name) || /bill/i.test(a.name) ? "bills" : "spend");
+  // Only checking bills make an account the "bills" account: a card bill sits on a spending account
+  // (whose card) and that account stays spending.
+  const checkingBills = (cfg, name) => cfg.recurring.filter((b) => billPay(b) === "checking" && b.account === name);
+  const acctRole = (cfg, a) => (a.type === "Savings" ? "save" : checkingBills(cfg, a.name).length || /bill/i.test(a.name) ? "bills" : "spend");
   const rentalLabel = (cfg) => "Rental income";
   // Most recent rent received (Income on a rental transaction), or null: prefills the Plan
   function lastRentalIncome(cfg, txs) {
@@ -683,7 +705,7 @@ const Model = (() => {
       const amt = r2(into.get(a.name) || 0), role = acctRole(cfg, a);
       nodes.push({ id: `acct:${a.name}`, level: 2, label: a.name, amount: amt, lines: [], pot: isPot(a) && a.in === hub });
       links.push({ from: `acct:${hub}`, to: `acct:${a.name}`, amount: amt, kind: role === "save" ? "saved" : "move" });
-      const billsListed = r2(cfg.recurring.filter((b) => b.account === a.name).reduce((s, b) => s + (+b.amount || 0), 0));
+      const billsListed = r2(checkingBills(cfg, a.name).reduce((s, b) => s + (+b.amount || 0), 0));
       nodes.push({ id: `out:${a.name}`, level: 3, label: outLabel(cfg, a, role), amount: amt, lines: billsListed ? [["Bills listed", billsListed]] : [] });
       links.push({ from: `acct:${a.name}`, to: `out:${a.name}`, amount: amt, kind: role === "save" ? "saved" : "spent" });
     }
@@ -757,7 +779,7 @@ const Model = (() => {
     DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, MONTHS, MONTH_COLORS, r2, POT, isPot, openAccounts, spendingAccounts, bankBalanceAt, potBalanceAt, batchEdit, batchProblem, addMonths, duplicateTxs, todoList, todoGroups, personalMoves, categoriesByYear, currentCategories,
     hubName, incomeOwner, lastPaycheck, lastRentalIncome, planFlow, actualFlow,
     config, ownerLabel, kindOf, ownerOf, matchesOwner, ownerParts, FROM_PREFIX, isPosted, tagList,
-    yearGrid, monthsElapsed, monthlyTotals, accountFlows, distribute, recurringStatus, issues, issueList, openIssues, issueGroups, autoCategory,
+    yearGrid, monthsElapsed, monthlyTotals, accountFlows, distribute, billPay, billTotals, recurringStatus, issues, issueList, openIssues, issueGroups, autoCategory,
     resolveReview, merchantKey, buildGuessIndex, guessCategory, buildMatchIndex, findMatches, statementCheck, isCardPayment,
     accountEffect, hasOpening, balanceAt, goalProgress, yearCompare, isRental, rentalSummary, budgetStatus,
   };

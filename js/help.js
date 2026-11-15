@@ -157,7 +157,8 @@ function renderHelp() {
 
     <div class="card" id="h-bills">
       <h2 class="cat-bar">Bills</h2>
-      <p>On the <b>Bills</b> tab, list each recurring bill: name, category, which account pays it (normally <b>Joint Bills</b>), the amount and the day it's due. Drag a bill by its handle (the dots on the left) to change the order, then click <b>Save bills</b>.</p>
+      <p>On the <b>Bills</b> tab, list each recurring bill: name, category, how it's paid, which account pays it, the amount and the day it's due. Drag a bill by its handle (the dots on the left) to change the order, then click <b>Save bills</b>.</p>
+      <p><b>Paid by</b>: <b>Checking</b> bills come out of a bank account (normally <b>Joint Bills</b>). <b>Credit card</b> bills are charged to a card, so for <b>Paid from</b> pick whose card it is (Joint, Justin's or Kelly's Spending, the account you import that card's statement under); the bill then shows Paid when its category turns up on that statement. The boxes at the top add up all bills, the checking ones and the credit card ones.</p>
       <p>Each month, click <b>Log … bills</b> to enter all of that month's bills in one step. Fixed amounts are filled in; type the amount for ones that vary.</p>
       <p>A bill shows <span class="pill Paid">Paid</span> once it's logged, <span class="pill Due">Due soon</span> in the 5 days before it's due, or <span class="pill Overdue">Overdue</span> after the due day. Unpaid bills also show on the Dashboard and in the Check-in.</p>
       <p class="hint">If you import the bank statement too, the bill will show as a <i>possible duplicate</i> in the review list. Remove it there.</p>

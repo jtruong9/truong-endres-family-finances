@@ -112,12 +112,30 @@ const Model = (() => {
 
   function inYear(tx, y) { return tx.date && +tx.date.slice(0, 4) === y; }
   function monthIdx(tx) { return +tx.date.slice(5, 7) - 1; }
+  // year = a number, or "all" (every year added together: Jan = every January)
+  const yearOk = (tx, y) => (y === "all" ? !!tx.date : inYear(tx, y));
 
-  // Category x month grid for one year and owner
+  // Months to average over for "All years": from the first month with a transaction through this
+  // month (or the last month with data, if later). { months, from: "YYYY-MM" | null }
+  function monthsSpan(txs, today = new Date()) {
+    let first = null, last = null;
+    for (const t of txs) {
+      if (!isPosted(t) || !t.date) continue;
+      const k = t.date.slice(0, 7);
+      if (!first || k < first) first = k;
+      if (!last || k > last) last = k;
+    }
+    if (!first) return { months: 1, from: null };
+    const now = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const end = last > now ? last : now;
+    return { months: (+end.slice(0, 4) - +first.slice(0, 4)) * 12 + (+end.slice(5, 7) - +first.slice(5, 7)) + 1, from: first };
+  }
+
+  // Category x month grid for one year (or "all") and owner
   function yearGrid(cfg, txs, year, owner) {
     const grid = new Map();   // category -> [12]
     for (const t of txs) {
-      if (!isPosted(t) || !inYear(t, year)) continue;
+      if (!isPosted(t) || !yearOk(t, year)) continue;
       for (const p of ownerParts(cfg, t, owner)) {
         if (!grid.has(p.category)) grid.set(p.category, Array(12).fill(0));
         grid.get(p.category)[monthIdx(t)] += p.amount;
@@ -135,11 +153,11 @@ const Model = (() => {
     return today.getMonth() + 1;
   }
 
-  // Income / savings / spending totals per month for a year
+  // Income / savings / spending totals per month for a year (or "all")
   function monthlyTotals(cfg, txs, year, owner) {
     const out = { income: Array(12).fill(0), savings: Array(12).fill(0), spending: Array(12).fill(0) };
     for (const t of txs) {
-      if (!isPosted(t) || !inYear(t, year)) continue;
+      if (!isPosted(t) || !yearOk(t, year)) continue;
       for (const p of ownerParts(cfg, t, owner)) {
         if (p.kind === "Income") out.income[monthIdx(t)] += p.amount;
         else if (p.kind === "Savings") out.savings[monthIdx(t)] += p.amount;
@@ -779,7 +797,7 @@ const Model = (() => {
     DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, MONTHS, MONTH_COLORS, r2, POT, isPot, openAccounts, spendingAccounts, bankBalanceAt, potBalanceAt, batchEdit, batchProblem, addMonths, duplicateTxs, todoList, todoGroups, personalMoves, categoriesByYear, currentCategories,
     hubName, incomeOwner, lastPaycheck, lastRentalIncome, planFlow, actualFlow,
     config, ownerLabel, kindOf, ownerOf, matchesOwner, ownerParts, FROM_PREFIX, isPosted, tagList,
-    yearGrid, monthsElapsed, monthlyTotals, accountFlows, distribute, billPay, billTotals, recurringStatus, issues, issueList, openIssues, issueGroups, autoCategory,
+    yearGrid, monthsElapsed, monthsSpan, monthlyTotals, accountFlows, distribute, billPay, billTotals, recurringStatus, issues, issueList, openIssues, issueGroups, autoCategory,
     resolveReview, merchantKey, buildGuessIndex, guessCategory, buildMatchIndex, findMatches, statementCheck, isCardPayment,
     accountEffect, hasOpening, balanceAt, goalProgress, yearCompare, isRental, rentalSummary, budgetStatus,
   };

@@ -192,3 +192,7 @@ Public file: no amounts, account details or other personal financial data.
 - **Paid from follows Paid by:** a checking bill picks a bank account (normally Joint Bills). A card bill picks **whose card** = the spending account its card statement is imported under (Joint / Justin's / Kelly's Spending), so `recurringStatus` shows it Paid when its category (+ match text) shows up on that statement, with no code change to matching.
 - **Money flow:** "Bills listed" under Joint Bills counts checking bills only, and a card bill on a spending pot doesn't turn that pot into a "Recurring bills" box (`checkingBills` in model.js).
 - **Rejected:** a label only (card bills would never show Paid, since they never touch Joint Bills); an "any card" option that matches the category on every account (not asked for; easy to add later).
+
+## 2026-11 — Summary: "All years"
+- **Decided (owner's ask):** the Summary year box has **All years** first (`ui.year = "all"`). It keeps the same month-by-month table, but each month column adds up that month in every year (Jan = every January), the Year column becomes **Total**, and **Avg/mo** divides by every month from the first transaction through this month (`Model.monthsSpan`). `yearGrid` / `monthlyTotals` accept `"all"`. The Income / Spent cards show the monthly average instead of "vs last year"; Account flows are hidden (they're for one month of one year).
+- **Rejected:** one column per year (Compare years already does that, last 6 years); changing Compare years to show every year.

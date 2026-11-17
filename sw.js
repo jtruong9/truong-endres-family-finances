@@ -3,13 +3,13 @@
 //
 // When you change any app file, bump VERSION (and the ?v=N numbers in index.html). That makes
 // browsers download the new copy the next time they're online.
-const VERSION = "v73";
+const VERSION = "v74";
 const CACHE = `truong-finance-${VERSION}`;
 const FILES = [
   "./", "./index.html", "./manifest.webmanifest", "./icon.svg",
-  "./css/app.css?v=73", "./css/summary.css?v=73",
-  "./js/icons.js?v=73", "./js/store.js?v=73", "./js/model.js?v=73", "./js/importers.js?v=73", "./js/app.js?v=73", "./js/batch.js?v=73", "./js/help.js?v=73",
-  "./js/review.js?v=73", "./js/attention.js?v=73", "./js/reorg.js?v=73", "./js/reorg-ui.js?v=73", "./js/features.js?v=73", "./js/todo.js?v=73", "./js/summary.js?v=73", "./js/flow.js?v=73", "./js/app2.js?v=73", "./js/offline.js?v=73",
+  "./css/app.css?v=74", "./css/summary.css?v=74",
+  "./js/icons.js?v=74", "./js/store.js?v=74", "./js/model.js?v=74", "./js/importers.js?v=74", "./js/app.js?v=74", "./js/batch.js?v=74", "./js/help.js?v=74",
+  "./js/review.js?v=74", "./js/attention.js?v=74", "./js/reorg.js?v=74", "./js/reorg-ui.js?v=74", "./js/features.js?v=74", "./js/todo.js?v=74", "./js/summary.js?v=74", "./js/flow.js?v=74", "./js/app2.js?v=74", "./js/offline.js?v=74",
   "./vendor/chart.umd.min.js", "./vendor/xlsx.full.min.js",
   "./vendor/fonts/inter-400.woff2", "./vendor/fonts/inter-500.woff2", "./vendor/fonts/inter-600.woff2", "./vendor/fonts/inter-700.woff2",
 ];

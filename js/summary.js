@@ -51,15 +51,17 @@ function renderSummary() {
   hideSumTip();
   const actions = `
     <div class="seg"><button data-view="year" class="${v === "year" ? "on" : ""}">Year</button><button data-view="compare" class="${v === "compare" ? "on" : ""}">Compare years</button></div>
-    ${v === "year" ? `<select id="sm-year">${opts(years().map(String), String(ui.year))}</select>` : ""}
+    ${v === "year" ? `<select id="sm-year">${opts([["all", "All years"], ...years().map(String)], String(ui.year))}</select>` : ""}
     <button id="sm-export">${icon("download")}Export</button>`;
   const who = `<span class="owner-chip">${esc(ownerName(ui.owner))}</span>`;
-  const head = pageHead(v === "year" ? `Summary ${ui.year} ${who}` : `Compare years ${who}`, v === "year" ? "Every category, month by month" : "Every category, year by year", actions);
+  const all = ui.year === "all";
+  const head = pageHead(v === "year" ? `Summary ${all ? "all years" : ui.year} ${who}` : `Compare years ${who}`,
+    v === "year" ? (all ? "Every category, month by month, all years added together" : "Every category, month by month") : "Every category, year by year", actions);
   $("#tab-summary").dataset.owner = ui.owner;
   $("#tab-summary").innerHTML = `<div class="fx">${head}<div class="owner-row">${ownerTabs("sm-owner", ui.owner)}</div>${v === "year" ? yearView() : compareView()}</div>`;
 
   $$("#tab-summary .seg button").forEach((b) => (b.onclick = () => { ui.summaryView = b.dataset.view; renderSummary(); }));
-  const ys = $("#sm-year"); if (ys) ys.onchange = (e) => { ui.year = +e.target.value; renderSummary(); };
+  const ys = $("#sm-year"); if (ys) ys.onchange = (e) => { ui.year = e.target.value === "all" ? "all" : +e.target.value; renderSummary(); };
   wireOwnerTabs("sm-owner", (o) => { ui.owner = o; renderSummary(); });
   $("#sm-export").onclick = () => Importers.exportXlsx(CFG, Store.transactions(), `Truong_Endres_Family_Finances_${todayIso()}.xlsx`);
   if (v === "year") wireYearView(); else {
@@ -72,28 +74,36 @@ function renderSummary() {
 // --------------------------------------------------------------------------------- year view
 function yearView() {
   const txs = Store.transactions();
-  const y = ui.year, owner = ui.owner;
+  // y = a year, or "all": each month column adds up that month in every year (Jan = every January)
+  const y = ui.year, owner = ui.owner, all = y === "all";
   const grid = Model.yearGrid(CFG, txs, y, owner);
   const tot = Model.monthlyTotals(CFG, txs, y, owner);
-  const prevTot = Model.monthlyTotals(CFG, txs, y - 1, owner);
-  const n = Model.monthsElapsed(y);
+  const span = all ? Model.monthsSpan(txs) : null;
+  const n = all ? span.months : Model.monthsElapsed(y);
   const now = new Date();
   const curMonth = y === now.getFullYear() ? now.getMonth() : -1;
   const upto = curMonth >= 0 ? curMonth + 1 : 12;
   const sum = (a, k = 12) => a.slice(0, k).reduce((s, x) => s + x, 0);
   const zeros = () => Array(12).fill(0);
 
-  // Headline numbers: year-to-date, compared with the same months last year
+  // Headline numbers: year-to-date, compared with the same months last year (All years: the monthly average)
   const inc = sum(tot.income), spent = sum(tot.spending), saved = sum(tot.savings), rem = sum(tot.remaining);
-  const pInc = sum(prevTot.income, upto), pSpent = sum(prevTot.spending, upto);
   const rate = inc ? saved / inc : 0;
-  const cmpLabel = upto === 12 ? `${y - 1}` : `${Model.MONTHS[0]}–${Model.MONTHS[upto - 1]} ${y - 1}`;
+  const avgNote = (x) => ({ text: `avg ${money(x / n, false)}/month`, cls: "flat" });
+  let incDelta, spentDelta;
+  if (all) { incDelta = avgNote(inc); spentDelta = avgNote(spent); }
+  else {
+    const prevTot = Model.monthlyTotals(CFG, txs, y - 1, owner);
+    const cmpLabel = upto === 12 ? `${y - 1}` : `${Model.MONTHS[0]}–${Model.MONTHS[upto - 1]} ${y - 1}`;
+    incDelta = yoy(inc, sum(prevTot.income, upto), true, cmpLabel);
+    spentDelta = yoy(spent, sum(prevTot.spending, upto), false, cmpLabel);
+  }
   const kpi = (label, value, delta, spark, color) => `<div class="fx-kpi">
       <div class="fx-kpi-label">${label}</div><div class="fx-kpi-value">${value}</div>
       <div class="fx-kpi-foot"><span class="fx-delta ${delta.cls}">${delta.text}</span>${spark ? sparkline(spark, upto, color) : ""}</div></div>`;
   const cards = `<div class="fx-kpis">
-    ${kpi("Income", money(inc, false), yoy(inc, pInc, true, cmpLabel), tot.income, CHART.income)}
-    ${kpi("Spent", money(spent, false), yoy(spent, pSpent, false, cmpLabel), tot.spending, CHART.spend)}
+    ${kpi("Income", money(inc, false), incDelta, tot.income, CHART.income)}
+    ${kpi("Spent", money(spent, false), spentDelta, tot.spending, CHART.spend)}
     ${kpi("Saved", money(saved, false), { text: `${(rate * 100).toFixed(1)}% of income`, cls: rate >= 0.15 ? "good" : "flat" }, tot.savings, CHART.saved)}
     ${kpi("Remaining", money(rem, false), { text: `avg ${money(rem / n, false)}/month`, cls: rem < 0 ? "bad" : "good" }, tot.remaining, rem < 0 ? "#B91C1C" : CHART.ink)}
   </div>`;
@@ -188,10 +198,10 @@ function yearView() {
 
   const table = `<div class="fx-card">
     <div class="fx-card-head"><h2>By category</h2>
-      <div class="fx-legend">Hover a group or total to see what it adds up · averages over ${n} month${n > 1 ? "s" : ""}</div>
+      <div class="fx-legend">Hover a group or total to see what it adds up · averages over ${n} month${n > 1 ? "s" : ""}${all && span.from ? ` (since ${Model.MONTHS[+span.from.slice(5, 7) - 1]} ${span.from.slice(0, 4)})` : ""}</div>
       <span class="spacer"></span><button class="small ghost" id="fx-expand">${Object.values(ui.sumCollapsed).some(Boolean) ? "Expand all" : "Collapse all"}</button></div>
     <div class="fx-tablebox"><table class="fx-table fx-year-table">
-      <thead><tr><th class="fx-sticky">Category</th>${monthHead}<th class="num fx-tot">Year</th><th class="num fx-tot">Avg/mo</th>${showBudget ? '<th class="fx-tot">Budget</th>' : ""}</tr></thead>
+      <thead><tr><th class="fx-sticky">Category</th>${monthHead}<th class="num fx-tot">${all ? "Total" : "Year"}</th><th class="num fx-tot">Avg/mo</th>${showBudget ? '<th class="fx-tot">Budget</th>' : ""}</tr></thead>
       <tbody>${body}</tbody>
       <tfoot>${foot("Spent", tot.spending, "spent")}${foot("Saved", tot.savings, "saved")}${foot("Remaining", tot.remaining, "rem")}</tfoot>
     </table></div></div>`;
@@ -201,7 +211,8 @@ function yearView() {
     <div class="fx-card"><div class="fx-card-head"><h2>Spending by group</h2></div><div class="fx-chart"><canvas id="fx-ch-groups"></canvas></div></div>
   </div>`;
 
-  const flows = `<div class="fx-card"><div class="fx-card-head"><h2>Account flows</h2>
+  // Account flows are for one month of one year, so All years leaves them out
+  const flows = all ? "" : `<div class="fx-card"><div class="fx-card-head"><h2>Account flows</h2>
       <select id="sm-month">${opts(Model.MONTHS.map((m, i) => [String(i), `${m} ${y}`]), String(ui.flowMonth))}</select>
       <span class="hint">The Joint Hub should net to about $0 after a paycheck is split.</span></div>
     ${flowsTable(Model.accountFlows(CFG, txs, y, ui.flowMonth))}</div>`;
@@ -257,7 +268,8 @@ function showSumTip(td, key, col) {
     for (const t of texts) { const sp = document.createElement("span"); sp.textContent = t; d.appendChild(sp); }
     el.appendChild(d);
   };
-  const colName = col < 12 ? `${Model.MONTHS[col]} ${ui.year}` : col === 12 ? `${ui.year} total` : `${ui.year} average per month`;
+  const all = ui.year === "all";
+  const colName = col < 12 ? `${Model.MONTHS[col]} ${all ? "(all years)" : ui.year}` : col === 12 ? `${all ? "All years" : ui.year} total` : `${all ? "All years" : ui.year} average per month`;
   const hd = document.createElement("h4");
   hd.textContent = `${s.title} · ${colName}`;
   el.appendChild(hd);
@@ -281,7 +293,7 @@ function showSumTip(td, key, col) {
 }
 
 function wireYearView() {
-  $("#sm-month").onchange = (e) => { ui.flowMonth = +e.target.value; renderSummary(); };
+  const sm = $("#sm-month"); if (sm) sm.onchange = (e) => { ui.flowMonth = +e.target.value; renderSummary(); };
   const fix = $("#fx-go-fix");
   if (fix) fix.onclick = (e) => { e.preventDefault(); $('#tabs [data-tab="transactions"]').click(); };
   // Darken the month name over the column under the mouse; on a sum row, show what it adds up

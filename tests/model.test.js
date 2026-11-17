@@ -119,6 +119,22 @@ t("bills: checking vs credit card totals, card bills match their spending accoun
   assert.strictEqual(node("out:Justin's Spending").lines.length, 0);
 });
 
+t("Summary 'all years': months add up across years, average over the months with data", () => {
+  const rows = [tx("2024-01-05", 100, "Groceries", "Joint Spending"), tx("2025-01-09", 50, "Groceries", "Joint Spending"),
+    tx("2025-06-02", 20, "Groceries", "Joint Spending"), tx("2026-01-03", 30, "Paychecks", "Joint Hub"),
+    { ...tx("2026-02-01", 999, "Groceries", "Joint Spending"), review: true }];   // still in review: counts nowhere
+  const g = Model.yearGrid(CFG, rows, "all", "all").get("Groceries");
+  assert.strictEqual(g[0], 150); assert.strictEqual(g[5], 20); assert.strictEqual(g[1], 0);
+  const t2 = Model.monthlyTotals(CFG, rows, "all", "all");
+  assert.strictEqual(JSON.stringify([t2.spending[0], t2.income[0], t2.remaining[0]]), JSON.stringify([150, 30, -120]));
+  // One year still works as before
+  assert.strictEqual(Model.yearGrid(CFG, rows, 2025, "all").get("Groceries")[0], 50);
+  // Jan 2024 .. Nov 2026 = 35 months
+  const s = Model.monthsSpan(rows, new Date(2026, 10, 16));
+  assert.strictEqual(JSON.stringify(s), JSON.stringify({ months: 35, from: "2024-01" }));
+  assert.strictEqual(Model.monthsSpan([], new Date(2026, 10, 16)).months, 1);
+});
+
 t("issues flag bad rows", () => {
   assert.strictEqual(JSON.stringify(Model.issues(CFG, tx("2026-01-01", 5, "Transfer", "Joint Hub"))), JSON.stringify(["transfer has no To account"]));
   assert.strictEqual(JSON.stringify(Model.issues(CFG, tx("2026-01-01", 5, "Nope", "Joint Hub"))), JSON.stringify(['unknown category "Nope"']));

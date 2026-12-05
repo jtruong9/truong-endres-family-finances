@@ -90,7 +90,7 @@ function renderHelp() {
     <div class="card" id="h-read">
       <h2 class="cat-bar">Reading the numbers</h2>
       <p><b>Dashboard</b>: this month at a glance. Income, spending, savings, what's left, and each person's <b>allowance left</b> (what was moved into your personal account minus what you've spent from it).</p>
-      <p><b>Sorting</b>: click a column heading (Date, Description, Amount, Category…) on Transactions, the To review list or Compare years to sort by it; click again to flip the order. The arrow shows which column is sorted. Drop-down lists of accounts and categories are in A to Z order.</p>
+      <p><b>Sorting</b>: click a column heading (Date, Description, Amount, Category…) on Transactions, the To review list or Compare years to sort by it; click again to flip the order. The arrow shows which column is sorted. Account drop-downs are in A to Z order. Category drop-downs are split into groups (Income, Savings, Home…, in the same order as the Summary) with the group name in bold, and A to Z inside each group.</p>
       <p><b>Transactions</b>: the line above the list adds up the rows you're looking at: <b>Income − Spent − Saved = what's left</b>. Transfers aren't counted, since they're just money moving between our accounts.</p>
       <p><b>Settings &rsaquo; Categories &amp; budgets</b> shows this year's categories. Use the <b>Show</b> box to see another year's, or All years.</p>
       <p><b>Summary</b>: the whole year, every category month by month:</p>

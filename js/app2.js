@@ -250,7 +250,7 @@ function drawPreview() {
 function renderSettings() {
   const ownerOpts = (sel) => opts([["joint", CFG.people.joint], ["p1", CFG.people.p1], ["p2", CFG.people.p2]], sel);
   const acctOpts = (sel) => opts(az(new Set([...Model.openAccounts(CFG).map((a) => a.name), sel].filter(Boolean))), sel, "");
-  const catOpts = (sel) => opts(az(CFG.categories.map((c) => c.name)), sel, "");
+  const catOpts = (sel) => catGroupOpts(CFG.categories, sel, "");
   const del = `<td><button class="small ghost" data-del title="Remove">Remove</button></td>`;
   // Categories & budgets shows one year's categories (this year by default) or all of them
   const thisYear = new Date().getFullYear();

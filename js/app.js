@@ -74,7 +74,18 @@ const OLDER = "__older__";
 function catOptions(sel, blank, filter = () => true, all = false) {
   const list = (all ? CFG.categories : Model.currentCategories(CFG, Store.transactions(), new Date().getFullYear(), [sel])).filter(filter);
   const hidden = CFG.categories.filter(filter).length - list.length;
-  return opts(az(list.map((c) => c.name)), sel, blank) + (!all && hidden > 0 ? `<option value="${OLDER}">Show older categories… (${hidden})</option>` : "");
+  return catGroupOpts(list, sel, blank) + (!all && hidden > 0 ? `<option value="${OLDER}">Show older categories… (${hidden})</option>` : "");
+}
+// Category <option>s under a bold heading per group (<optgroup>), groups in the Summary's order,
+// A to Z inside each group. cats = category objects or names; names not in the list go under "Unknown".
+function catGroupOpts(cats, sel, blank) {
+  const items = cats.map((c) => (typeof c === "string" ? CFG.categoryByName.get(c) || { name: c, group: "Unknown" } : c));
+  const groupOf = (c) => c.group || "Other";
+  const groups = [...new Set([...CFG.groups, ...items.map(groupOf)])];
+  return (blank !== undefined ? `<option value="">${esc(blank)}</option>` : "") + groups.map((g) => {
+    const names = items.filter((c) => groupOf(c) === g).map((c) => c.name);
+    return names.length ? `<optgroup label="${esc(g)}">${opts(az(names), sel)}</optgroup>` : "";
+  }).join("");
 }
 // Categories for the Transactions filter: the picked year's categories (list order), or all of them
 function filterCategories(year, keep) {
@@ -409,7 +420,7 @@ function renderTransactions() {
         <select id="tf-year">${opts(years().map(String), f.year, "All years")}</select>
         ${ownerTabs("tf-owner", f.owner)}
         <select id="tf-account">${opts(az(new Set([...Model.spendingAccounts(CFG).map((a) => a.name), ...(f.account ? [f.account] : [])])), f.account, "All accounts")}</select>
-        <select id="tf-category">${opts(az(filterCategories(f.year, f.category)), f.category, f.year ? `All ${f.year} categories` : "All categories")}</select>
+        <select id="tf-category">${catGroupOpts(filterCategories(f.year, f.category), f.category,f.year ? `All ${f.year} categories` : "All categories")}</select>
         <label class="muted"><input type="checkbox" id="tf-flagged" ${f.flagged ? "checked" : ""}> Needs attention</label>
         ${f.ids ? `<span class="pill">Linked to a to-do (${f.ids.length})</span>` : ""}
         ${f.q || f.year || f.owner !== "all" || f.account || f.category || f.flagged || f.ids ? `<button class="small" id="tf-reset" title="Clear every filter: all years, Household, all accounts, all categories">${icon("x")}Reset filters</button>` : ""}
